@@ -19,6 +19,7 @@ def pdf_to_images(pdf_path: str | Path, output_folder: str = "processing/pre_buc
 
     Returns a list of the created image paths.
     """
+    now = datetime.now()
     pdf_path = Path(pdf_path)
     output_folder = Path(output_folder)
 
@@ -29,7 +30,7 @@ def pdf_to_images(pdf_path: str | Path, output_folder: str = "processing/pre_buc
     with fitz.open(pdf_path) as document:
         for page_number, page in enumerate(document, start=1):
             pixmap = page.get_pixmap(matrix=matrix, alpha=False)
-            image_path = output_folder / f"{pdf_path.stem}_page_{page_number:03d}.png"
+            image_path = output_folder / f"{pdf_path.stem}_page_{page_number:03d}_{now.year}-{now.month}-{now.day}_{now.hour}-{now.minute}-{now.second}.png"
             pixmap.save(image_path)
             image_paths.append(image_path)
 
@@ -57,14 +58,16 @@ def syntax_check(response):
         raise custom_errors.NotDictError
         
     try:
-        if len(response["claims"]) > 3:
-            raise custom_errors.TooManyTablesError
+        if len(response["claims"]) == 0:
+            print(response)
+            raise custom_errors.EmptyDocumentError
     except KeyError:
         raise custom_errors.ClaimsNameError
 
     allowed = {"claim_number", "ada_codes"}
-    if not set(response["claims"][0]).issubset(allowed):
-        raise custom_errors.KeysNameError
+    for claim in response["claims"]:
+        if not set(claim).issubset(allowed):
+            raise custom_errors.KeysNameError
 
 
     
@@ -79,7 +82,7 @@ def parse_vlm_output(response):
     return json.loads(json_string)
 
 VLM_MODEL = "qwen3-vl:8b"
-VLM_NUM_CTX = 8192
+VLM_NUM_CTX = 32768
 
 
 def encode_image(image_path):
@@ -101,7 +104,7 @@ def start_vlm_session(image_path, prompt, model=VLM_MODEL):
     ]
 
 
-def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_CTX):
+def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_CTX, noresponse = False):
     """Ask the VLM about an image, optionally continuing an earlier conversation.
 
     First pass: call with image_path + prompt. The returned message history can
@@ -122,10 +125,19 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
     if history:
         # follow-up prompt: reuse the already-cached image + conversation prefix
         messages = [dict(msg) for msg in history]
-        messages.append({
-            "role": "user",
-            "content": prompt
-        })
+        if image_path:
+            # Add new image with prompt for follow-up page
+            messages.append({
+                "role": "user",
+                "content": prompt,
+                "images": [encode_image(image_path)]
+            })
+        else:
+            # Follow-up without new image
+            messages.append({
+                "role": "user",
+                "content": prompt
+            })
     else:
         messages = start_vlm_session(image_path, prompt)
 
@@ -141,10 +153,10 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
         end_time = time.perf_counter()
         total_ollama_time = end_time - ollama_start
 
-        if not response.message.content:
+        if not response.message.content and not noresponse:
                 raise custom_errors.NoResponseError("VLM output empty")
         #print(response.message.content)
-        if history:                                                         #only parses 2nd run and beyond (1st is not JSON)
+        if not noresponse:                                                         #only parses responses
             responsedumped = parse_vlm_output(response.message.content)
 
              #error raising
@@ -167,12 +179,12 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
     return responsedumped, total_ollama_time, response.message.content, messages
 
 
-def follow_up_vlm(history, prompt, model=VLM_MODEL, num_ctx=VLM_NUM_CTX, imagepath = None):
+def follow_up_vlm(history, prompt, model=VLM_MODEL, num_ctx=VLM_NUM_CTX, imagepath = None, noresponse = False):
     """Send a second (or later) prompt about the image already in history."""
     if not history:
         raise custom_errors.MissingInputError("Missing history for follow-up prompt")
 
-    return ask_vlm(imagepath, prompt, history=history, model=model, num_ctx=num_ctx)
+    return ask_vlm(imagepath, prompt, history=history, model=model, num_ctx=num_ctx, noresponse = noresponse)
 
 
 def compare_payment(filepath: str, database: str):
@@ -185,7 +197,7 @@ def compare_payment(filepath: str, database: str):
 
     output_dir = "processing/tattletale_out"
 
-    cnum = claimbook["claim_number"]
+    #cnum = claimbook["claim_number"]
     discrepancies = []
 
     for code in claimbook["ada_codes"]:
@@ -199,7 +211,7 @@ def compare_payment(filepath: str, database: str):
                 discrepancy = amtpaid - expected
 
                 result = {
-                    "claim_number": cnum,
+                   # "claim_number": cnum,
                     "ada_code": readcode,
                     "amount_paid": amtpaid,
                     "expected_amount": expected,
@@ -214,7 +226,7 @@ def compare_payment(filepath: str, database: str):
 
     with open(output_file, "w") as f:
         json.dump({
-            "claim_number": cnum,
+            "claim_number": claimbook['claim_number'],
             "discrepancies": (discrepancies if discrepancies else "None")
         }, f, indent=4)
 
@@ -234,7 +246,7 @@ def select_prompt(vlmspeak):
     return returnedprompt
 
 
-def main(file: list[Path]):
+def main(file: str | Path):
     try:         
         image_list = pdf_to_images(file)
         #blackout = black_out_column(image, 1885, 2070)
@@ -258,12 +270,19 @@ def main(file: list[Path]):
                 if history:
                     #second pass on the same image: only the fixmessage is new, the
                     #image and every earlier turn come off the KV cache
-                    for run in range(len(image_list)-1):
-                        result, time_taken, result_raw, history = follow_up_vlm(history, prompts_list.image_intake, imagepath = image_list[run])
+                    for run in range(len(image_list) - 1):
+                        print(f"feeding image {run+1}")
+                        try:
+                            result, time_taken, result_raw, history = follow_up_vlm(history, prompts_list.image_intake + f' This is page #{run+2}', imagepath = image_list[run+1], noresponse = True)
+                        except Exception as e:
+                            print(f"Error feeding image {run+1}: {e}")
+                            raise
+                    print("real prompt...")
                     result, time_taken, result_raw, history = follow_up_vlm(history, prompts_list.message_1_all + fixmessage)
                     retry = False
                 else:
-                    result, time_taken, result_raw, history = ask_vlm(image_list[0], prompts_list.image_intake)
+                    print("feeding image 0")
+                    result, time_taken, result_raw, history = ask_vlm(image_list[0], prompts_list.image_intake + f' This is page #1', noresponse = True)
                     retry = True
                     #selected_prompt = select_prompt(result)
             except custom_errors.TooManyTablesError as err:
@@ -292,14 +311,14 @@ def main(file: list[Path]):
 
                                         #VLM NOW COMPLETE
             
-
+        '''
         claims_list = []
         if result["claims"]:
             for obj in result["claims"]:
                 claims_list.append(obj)
         else: 
             raise custom_errors.EmptyDocumentError("Document is empty.")  
-
+        '''
 
                                         ##DEBUG SECTION
         print(f"VLM OUT: \n{result_raw}")
@@ -308,7 +327,7 @@ def main(file: list[Path]):
         print(f"Tables: {len(result["claims"])}")
                                         ##DEBUG SECTION
 
-        for obj in claims_list:
+        for obj in result["claims"]:
             now = datetime.now()
             filename = f"claim_{obj["claim_number"]}_{now.year}-{now.month}-{now.day}_{now.hour}-{now.minute}-{now.second}.json"
             filepath = os.path.join("processing/vlm_out", filename)
@@ -316,6 +335,12 @@ def main(file: list[Path]):
                 json.dump(obj, f, indent=4)
 
             print(f"AI result written to: {filepath}")
+
+        # Delete the created PNG images from pdf_to_images
+        for image_path in image_list:
+            if image_path.exists():
+                image_path.unlink()
+                print(f"Deleted {image_path}")
 
         vlmOutputDir = Path("processing/vlm_out")
         postComparisonDir = Path("processing/post_comparison")
