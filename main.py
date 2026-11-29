@@ -150,6 +150,15 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
             'num_ctx': num_ctx
             }
         )
+        '''print("Load:", response.load_duration / 1e9)
+        print("Prompt eval:", response.prompt_eval_duration / 1e9)
+        print("Generation:", response.eval_duration / 1e9)
+        print("Prompt tokens:", response.prompt_eval_count)
+        print("Generated tokens:", response.eval_count)
+        print("Total:", response.total_duration / 1e9)
+        print(repr(response.message.content))
+        print(repr(response.message.thinking))
+        print(response.done_reason)''' #debug
         end_time = time.perf_counter()
         total_ollama_time = end_time - ollama_start
 
@@ -160,6 +169,7 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
             responsedumped = parse_vlm_output(response.message.content)
 
              #error raising
+            print("checking syntax")
             syntax_check(responsedumped)
         else: 
             responsedumped = response.message.content
@@ -187,7 +197,7 @@ def follow_up_vlm(history, prompt, model=VLM_MODEL, num_ctx=VLM_NUM_CTX, imagepa
     return ask_vlm(imagepath, prompt, history=history, model=model, num_ctx=num_ctx, noresponse = noresponse)
 
 
-def compare_payment(filepath: str, database: str):
+def compare_payment(filepath: str, database: str, output_dir: str = "processing/post_comparison"):
     with open(filepath, "r") as f:
         claimbook = json.load(f)
 
@@ -195,31 +205,42 @@ def compare_payment(filepath: str, database: str):
         databason = json.load(f)
 
 
-    output_dir = "processing/tattletale_out"
+    #output_dir = "processing/tattletale_out"
 
     #cnum = claimbook["claim_number"]
     discrepancies = []
 
     for code in claimbook["ada_codes"]:
-        readcode = code["alphanumeric_code"]
+        readcode = [code["alphanumeric_code"]]
         amtpaid = float(code["amount_paid"].replace("$", ""))
 
-        if readcode in databason:
-            expected = float(databason[readcode])
+        for piece in readcode:
+            print(piece)
+            if "COMBINED" in piece:
+                piece = piece.replace("COMBINED ", "")
+                readcode = piece.strip().split(",")
 
-            if amtpaid != expected:
-                discrepancy = amtpaid - expected
+        expected = 0.0
+        for piece in readcode:
+            if piece in databason.keys():
+                expected += float(databason[piece])
+            else:
+                raise custom_errors.KeysNameError("Invalid ADA code.")
+        
+        if amtpaid < expected:
+            discrepancy = amtpaid - expected
 
-                result = {
-                   # "claim_number": cnum,
-                    "ada_code": readcode,
-                    "amount_paid": amtpaid,
-                    "expected_amount": expected,
-                    "discrepancy": discrepancy
-                }
+            result = {
+                # "claim_number": cnum,
+                "ada_code": str(readcode),
+                "amount_paid": amtpaid,
+                "expected_amount": expected,
+                "discrepancy": discrepancy
+            }
 
-                discrepancies.append(result)
-                ##print(f"DISCREPANCY FOUND: {result}")
+            discrepancies.append(result)
+            ##print(f"DISCREPANCY FOUND: {result}")
+            
 
     # Create one JSON file per claim, including its discrepancies
     output_file = f"{output_dir}/{filepath.name}"
@@ -263,7 +284,7 @@ def main(file: str | Path):
             if fixmessage != "":
                 print("Fixmessage triggered.")
                 tryagain += 1
-                if tryagain == 3:
+                if tryagain == 2:
                     raise custom_errors.RetryLimitExceededError("Too many retries")
                 fixmessage = ""
             try:
@@ -285,26 +306,23 @@ def main(file: str | Path):
                     result, time_taken, result_raw, history = ask_vlm(image_list[0], prompts_list.image_intake + f' This is page #1', noresponse = True)
                     retry = True
                     #selected_prompt = select_prompt(result)
-            except custom_errors.TooManyTablesError as err:
-                history = getattr(err, "vlm_messages", history)
-                retry = True
-                fixmessage = prompt_fixes.too_many_tables_united
-                print("Too many tables.")
             except custom_errors.NoResponseError as err:
-                history = getattr(err, "vlm_messages", history)
+                print("No response from VLM.")  # Log this event
+                history = None
                 retry = True
             except custom_errors.KeysNameError as err:
-                history = getattr(err, "vlm_messages", history)
+                history = None
                 retry = True
                 fixmessage = prompt_fixes.stick_to_script
-                print("Claims keys mislabeled.")
+                print(result)
+                print("Keys mislabeled.")
             except custom_errors.ClaimsNameError as err:                                                 
-                history = getattr(err, "vlm_messages", history)
+                history = None
                 retry = True
                 fixmessage = prompt_fixes.stick_to_script
                 print("Claims dict mislabeled.")
             except custom_errors.NotDictError as err:
-                history = getattr(err, "vlm_messages", history)
+                history = None
                 retry = True
                 fixmessage = prompt_fixes.stick_to_script
                 print("Not a dict.")
@@ -334,28 +352,22 @@ def main(file: str | Path):
             with open(filepath, "w") as f:
                 json.dump(obj, f, indent=4)
 
-            print(f"AI result written to: {filepath}")
+            #print(f"AI result written to: {filepath}")
 
         # Delete the created PNG images from pdf_to_images
         for image_path in image_list:
             if image_path.exists():
                 image_path.unlink()
-                print(f"Deleted {image_path}")
+                #print(f"Deleted {image_path}")
 
         vlmOutputDir = Path("processing/vlm_out")
-        postComparisonDir = Path("processing/post_comparison")
         
         
-        # Process files from both processing/vlm_out and movess directories
+        # Process files from processing/vlm_out directly to post_comparison
         for filepath in vlmOutputDir.iterdir():
             if filepath.is_file():
                 compare_payment(filepath, "databases/codes_base_proj1.json")
-                
-                # Move processed file to processing/post_comparison directory
-                dest_path = postComparisonDir / filepath.name
-                import shutil
-                shutil.move(str(filepath), str(dest_path))
-                print(f"Moved {filepath} to {dest_path}")
+                # File already written to post_comparison by compare_payment, no need to move
     except custom_errors.EmptyDocumentError:
         print("No valid claims can be detected within the document.")
     #except Exception as e:
@@ -367,5 +379,3 @@ try:
 except custom_errors.EmptyDocumentError:
     print("No valid claims can be detected within the document.")
 '''
-
-#Check errors in main() most are gonna get in the way now
