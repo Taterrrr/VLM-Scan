@@ -12,7 +12,7 @@ from pathlib import Path
 import prompt_fixes
 import custom_errors
 
-
+###MAY need to see what errors r necessary --- fixmessage so far has only fixed a 9-page empty response.
 def pdf_to_images(pdf_path: str | Path, output_folder: str = "processing/pre_bucket", dpi: int = 180) -> list[Path]:
     """
     Render every page in a PDF as a PNG image.
