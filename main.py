@@ -67,8 +67,8 @@ def syntax_check(response):
     allowed = {"claim_number", "ada_codes"}
     for claim in response["claims"]:
         if not set(claim).issubset(allowed):
-            raise custom_errors.KeysNameError
-
+            #raise custom_errors.KeysNameError
+            pass
 
     
 
@@ -204,7 +204,7 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
     with open(database, "r") as f:
         databason = json.load(f)
 
-
+    flags = []
     #output_dir = "processing/tattletale_out"
 
     #cnum = claimbook["claim_number"]
@@ -215,7 +215,7 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
         amtpaid = float(code["amount_paid"].replace("$", ""))
 
         for piece in readcode:
-            print(piece)
+            #print(piece)
             if "COMBINED" in piece:
                 piece = piece.replace("COMBINED ", "")
                 readcode = piece.strip().split(",")
@@ -225,7 +225,13 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
             if piece in databason.keys():
                 expected += float(databason[piece])
             else:
-                raise custom_errors.KeysNameError("Invalid ADA code.")
+                from databases.flags_proj1 import FLAG_MISSCODE
+                tempflag = {
+                    **FLAG_MISSCODE,
+                    "an_code": piece
+                }
+                flags.append(tempflag)
+
         
         if amtpaid < expected:
             discrepancy = amtpaid - expected
@@ -248,10 +254,11 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
     with open(output_file, "w") as f:
         json.dump({
             "claim_number": claimbook['claim_number'],
-            "discrepancies": (discrepancies if discrepancies else "None")
+            "discrepancies": discrepancies,
+            'flags': flags
         }, f, indent=4)
 
-    print(f"Saved {output_file} ({len(discrepancies)} discrepancies)")
+    print(f"Saved {output_file} ({len(discrepancies)} discrepancies, {len(flags)} flags)")
 
 def select_prompt(vlmspeak):
     returnedprompt = None
@@ -342,13 +349,13 @@ def main(file: str | Path):
         print(f"VLM OUT: \n{result_raw}")
         print(f"Debug stats: {'Retries: ' + str(tryagain) if tryagain else ''}" if tryagain else "")  #fill once debug variables known
         print(f"Time Taken: {time_taken:.2f} seconds.")
-        print(f"Tables: {len(result["claims"])}")
+        print(f"# claims: {len(result["claims"])}")
                                         ##DEBUG SECTION
 
         for obj in result["claims"]:
             now = datetime.now()
             filename = f"claim_{obj["claim_number"]}_{now.year}-{now.month}-{now.day}_{now.hour}-{now.minute}-{now.second}.json"
-            filepath = os.path.join("processing/vlm_out", filename)
+            filepath = Path("processing/vlm_out") / filename
             with open(filepath, "w") as f:
                 json.dump(obj, f, indent=4)
 
@@ -367,6 +374,7 @@ def main(file: str | Path):
         for filepath in vlmOutputDir.iterdir():
             if filepath.is_file():
                 compare_payment(filepath, "databases/codes_base_proj1.json")
+                filepath.unlink()
                 # File already written to post_comparison by compare_payment, no need to move
     except custom_errors.EmptyDocumentError:
         print("No valid claims can be detected within the document.")
