@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claims Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>Claims Monitor</h1>
+          <p class="eyebrow">Payment Reconciliation / Overview</p>
+        </div>
+      </div>
+      <div class="status" id="status" data-state="loading">
+        <span class="status-dot"></span>
+        <span id="status-text">Loading…</span>
+      </div>
+    </header>
+
+    <div class="banner" id="error-banner" hidden></div>
+
+    <main>
+      <section class="kpis" aria-label="Key figures">
+        <article class="card kpi kpi-amber">
+          <p class="kpi-label">Total Payments Missing</p>
+          <p class="kpi-value" id="kpi-payments">—</p>
+        </article>
+
+        <article class="card kpi kpi-blue">
+          <p class="kpi-label">Number of Flagged Fields</p>
+          <p class="kpi-value" id="kpi-flagged">—</p>
+        </article>
+
+        <article class="card kpi">
+          <p class="kpi-label">Total Claims Processed</p>
+          <p class="kpi-value" id="kpi-claims">—</p>
+        </article>
+      </section>
+
+      <section class="card breakdown" aria-label="Flagged fields breakdown">
+        <div class="breakdown-head">
+          <h2>Flagged Fields Breakdown</h2>
+          <span class="muted" id="breakdown-total"></span>
+        </div>
+        <ul class="breakdown-list" id="breakdown-list">
+          <li class="empty">No data yet.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Last updated: <span id="last-updated">—</span></span>
+      <span>Data source: <span id="data-source">JSON</span></span>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
