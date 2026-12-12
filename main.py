@@ -1,6 +1,6 @@
 from datetime import datetime
 #import os
-import fitz
+import pymupdf as fitz
 import ollama
 import base64
 import time
@@ -353,7 +353,7 @@ def main(file: str | Path):
 
         for obj in result["claims"]:
             now = datetime.now()
-            filename = f"claim_{obj["claim_number"]}_{now.year}-{now.month}-{now.day}_{now.hour}-{now.minute}-{now.second}.json"
+            filename = f"{file.stem}-{obj["claim_number"]}_{now.year}-{now.month}-{now.day}_{now.hour}-{now.minute}-{now.second}.json"
             filepath = Path("processing/vlm_out") / filename
             with open(filepath, "w") as f:
                 json.dump(obj, f, indent=4)
@@ -373,7 +373,6 @@ def main(file: str | Path):
         for filepath in vlmOutputDir.iterdir():
             if filepath.is_file():
                 compare_payment(filepath, "databases/codes_base_proj1.json")
-                filepath.unlink()
                 # File already written to post_comparison by compare_payment, no need to move
     except custom_errors.EmptyDocumentError:
         print("No valid claims can be detected within the document.")
