@@ -1,0 +1,9 @@
+venv/
+.vscode/
+.continue/
+docs/
+sensitive/
+.clineignore
+processing/
+databases/
+__pycache__/
