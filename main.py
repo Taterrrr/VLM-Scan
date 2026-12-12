@@ -8,7 +8,7 @@ import prompts_list
 import cv2
 import json
 from pathlib import Path
-
+from databases.flags_proj1 import FLAG_MISSCODE
 import prompt_fixes
 import custom_errors
 
@@ -225,7 +225,6 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
             if piece in databason.keys():
                 expected += float(databason[piece])
             else:
-                from databases.flags_proj1 import FLAG_MISSCODE
                 tempflag = {
                     **FLAG_MISSCODE,
                     "an_code": piece
