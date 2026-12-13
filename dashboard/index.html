@@ -52,11 +52,50 @@
           <li class="empty">No data yet.</li>
         </ul>
       </section>
+
+      <section class="card upload" aria-label="Upload files">
+        <div class="breakdown-head">
+          <h2>Upload PDFs</h2>
+          <span class="muted" id="upload-security">Checking…</span>
+        </div>
+
+        <p class="empty" id="upload-insecure" hidden>
+          Uploads are turned off because this page isn't on an encrypted (HTTPS) connection.
+          Restart the server with a TLS certificate (see the server console).
+        </p>
+
+        <form class="unlock" id="unlock-form" autocomplete="off">
+          <input type="password" id="passcode" placeholder="Upload passcode"
+                 aria-label="Upload passcode" required>
+          <button type="submit" class="btn">Unlock</button>
+        </form>
+        <p class="form-msg" id="unlock-msg" role="status"></p>
+
+        <div id="upload-panel" hidden>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button"
+               aria-label="Drop files here, or press Enter to browse">
+            <p class="dropzone-text" id="dropzone-text">Drop PDF files here</p>
+            <p class="muted small">PDFs only · or click to browse</p>
+          </div>
+          <input type="file" id="file-input" accept=".pdf,application/pdf" multiple hidden>
+
+          <p class="empty" id="queue-empty">Dropped PDFs will appear here</p>
+          <ul class="queue-list" id="queue-list"></ul>
+
+          <p class="processing" id="processing-label" hidden></p>
+
+          <div class="upload-actions">
+            <button type="button" class="btn" id="start-btn" disabled>Start</button>
+            <button type="button" class="btn btn-ghost" id="lock-btn">Lock</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
-      <span>Last updated: <span id="last-updated">—</span></span>
-      <span>Data source: <span id="data-source">JSON</span></span>
+      <span>Newest file: <span id="last-updated">—</span></span>
+      <span class="warn" id="skipped-note" hidden></span>
+      <span>Last checked: <span id="last-checked">—</span></span>
     </footer>
 
   </div>

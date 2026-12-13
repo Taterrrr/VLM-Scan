@@ -189,3 +189,87 @@ h2 { margin: 0; font-size: 1.05rem; }
   .kpis { grid-template-columns: 1fr; }
   .shell { padding: 22px 14px; }
 }
+
+/* ---------- Additions ---------- */
+.row-desc { margin: 6px 0 0; font-size: 0.8rem; color: var(--muted); }
+.warn { color: var(--amber); }
+
+/* ---------- Upload ---------- */
+[hidden] { display: none !important; }
+
+.upload { padding: 22px; margin-top: 18px; }
+
+.unlock { display: flex; gap: 10px; flex-wrap: wrap; }
+.unlock input {
+  flex: 1 1 220px;
+  padding: 11px 14px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  font: inherit;
+}
+.unlock input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+.btn {
+  padding: 11px 22px;
+  background: linear-gradient(135deg, var(--blue), #2a5bd7);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.1); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--card-border);
+  color: var(--muted);
+}
+
+.form-msg { min-height: 1.2em; margin: 10px 0 0; font-size: 0.85rem; color: var(--red); }
+
+.dropzone {
+  border: 2px dashed #3a5486;
+  border-radius: 12px;
+  background: rgba(79, 140, 255, 0.06);
+  padding: 34px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone p { margin: 0; }
+.dropzone-text { font-weight: 600; margin-bottom: 4px !important; }
+.dropzone:hover, .dropzone:focus-visible, .dropzone.over {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  outline: none;
+}
+.dropzone.disabled { opacity: 0.5; pointer-events: none; }
+.small { font-size: 0.8rem; }
+
+.queue-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.queue-list li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.9rem;
+}
+.queue-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#queue-empty { margin: 16px 0 0; text-align: center; }
+
+.processing {
+  margin: 16px 0 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--blue);
+  white-space: pre-line;
+}
+.processing.error { color: var(--amber); }
+
+.upload-actions { display: flex; gap: 10px; margin-top: 16px; }

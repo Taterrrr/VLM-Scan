@@ -1,5 +1,10 @@
 #July 11; first prompt
 #Nov 28; possibly working, needs testing and refinement. Add patient name, alongside checks such as NOT doctor, NOT plan owner
+
+
+image_intake = """Analyze this EOB (Explanation of Benefits) document. You will be given an instruction to analyze it in future prompts. Output only: ok"""
+
+
 message_1_all = """
 You are now allowed to think.
 You are tasked with analyzing this EOB (Explanation of Benefits) document and extracting all relevant claim data.
@@ -57,7 +62,7 @@ Return a JSON object with a top-level "claims" array. Each element in the array 
 KEY REQUIREMENTS:
 - Return ALL claims found in the image, each in its own object within the "claims" array
 - If a field is blank or cannot be identified, report the field as null.
-- If a single payment is linked to more than one ADA code, report "alphanumeric_code" as "COMBINED X,X". The only space should be after COMBINED, no punctuation should be used, and COMBINED must be in all caps.
+- If a single payment is linked to more than one ADA code, report "alphanumeric_code" as "COMBINED X,X". The only space should be after COMBINED, no extra punctuation should be used, and COMBINED must be in all caps.
 - Be specific and extract values exactly as they appear on the document. Do not infer uncertain values from unassociated rows, columns, or tables.
 - If a claim appears to have no codes, do not include the claim in the final output.
 - If the image appears to have no claims, return an empty "claims" array.
@@ -113,7 +118,7 @@ message_2_united =     """
                 - If the image appears to have no claims, return an empty "claims" array.
                 """
 
-image_intake = """Analyze this EOB (Explanation of Benefits) document. You will be given an instruction to analyze it in future prompts. DO NOT reason. DO NOT think. It is imperative that you end this chat immediately."""
+
 
 what_provider = """
 Analyze this EOB (Explanation of Benefits) document. You are tasked with determing the company which created it.
