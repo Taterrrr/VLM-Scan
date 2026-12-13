@@ -147,18 +147,23 @@ def ask_vlm(image_path, prompt, history=None, model=VLM_MODEL, num_ctx=VLM_NUM_C
             model=model,
             messages=messages,
             options={
-            'num_ctx': num_ctx
+            'num_ctx': num_ctx,
+            'num_predict': 1 if noresponse else -1
             }
         )
-        '''print("Load:", response.load_duration / 1e9)
-        print("Prompt eval:", response.prompt_eval_duration / 1e9)
-        print("Generation:", response.eval_duration / 1e9)
-        print("Prompt tokens:", response.prompt_eval_count)
-        print("Generated tokens:", response.eval_count)
-        print("Total:", response.total_duration / 1e9)
-        print(repr(response.message.content))
-        print(repr(response.message.thinking))
-        print(response.done_reason)''' #debug
+
+
+        print("Load:", response.load_duration / 1e9 if response.load_duration else 0)
+        print("Prompt eval:", (response.prompt_eval_duration / 1e9) if response.prompt_eval_duration else 0)
+        print("Generation:", response.eval_duration / 1e9 if response.eval_duration else 0)
+        print("Prompt tokens:", response.prompt_eval_count if response.prompt_eval_count else 0)
+        print("Generated tokens:", response.eval_count if response.eval_count else 0)
+        print("Total:", response.total_duration / 1e9 if response.total_duration else 0)
+        print(repr(response.message.content) if response.message.content else "")
+        print(repr(response.message.thinking) if response.message.thinking is not None else None)
+        print(response.done_reason if response.done_reason else "") #debug
+
+
         end_time = time.perf_counter()
         total_ollama_time = end_time - ollama_start
 
@@ -315,8 +320,9 @@ def main(file: str | Path):
             except custom_errors.NoResponseError as err:
                 print("No response from VLM.")  # Log this event
                 history = None
+                fixmessage = prompt_fixes.be_quiet
                 retry = True
-            except custom_errors.KeysNameError as err:
+            except custom_errors.KeysNameError as err: #unused
                 history = None
                 retry = True
                 fixmessage = prompt_fixes.stick_to_script
@@ -385,3 +391,6 @@ try:
 except custom_errors.EmptyDocumentError:
     print("No valid claims can be detected within the document.")
 '''
+
+if __name__ == "__main__":
+    main("processing/pre_bucket/Cigna 4,179.60.pdf")
