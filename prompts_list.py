@@ -11,6 +11,8 @@ You are tasked with analyzing this EOB (Explanation of Benefits) document and ex
 Treat all images in this chat as belonging to one unified document. Extract data from ALL claims contained within any of the images.
 The purpose of this task is to determine, for each individual claim, how much an insurance company paid, and what they paid it for. Payments are organized by ADA code within any claim.
 The company may pay by combining patient payment (such as a co-pay) with any other payment. In any such cases, report company payment as the sum of all amounts currently paid.
+
+
 Payments are structured in the following way: there will be an alphanumeric ADA Code (ex. D0270), alongside the amount the insurance company has paid.
 EOB structure follows a few general rules:
 1. EOBs are often organized into three sections: a header, a body, and concluding notes
@@ -28,11 +30,23 @@ Tables will often span more than one page. If a table spans more than one page, 
 There will often be a column labeled "Non Covered", and possibly another labeled "Patient Resp." Either of those columns represent money NOT yet paid, and should not be included in the sum for that code/claim.
 
 
+You must also report the following special condition if it is present:
+- Explanation present
+    - Explanations will be present in a large number of claims. It is necessary to interpret and report them accurately.
+    - An explanation may take one of two forms:
+        - Form 1, Codeless explanation: There is a note attached to the payment or individual claim that explains why the payment is not as expected. Reasons for this may take any form, though the most common is that the plan does not cover the full amount called for.
+        - Form 2, Coded explanation: There is a code attached to a payment, alongside a key within the document. The code will be linked to a reason in the key that the payment was not as called for, similarly to form #1.
+    - If an ADA code payment is marked with an explanation, report it by adding a flag to the "flags" array. The flag in this case must be "FLAG_MOLLIFY".
+    - Explanations apply solely to the exact ADA code they are linked to. An explanation cannot be associated with more than one code.
+    - Only use the MOLLIFY flag once per ADA code, regardless of how many explanations it has attached.
+
+    
 For each claim, extract:
 - claim_number
 - ada_codes
     - alphanumeric_code
     - amount_paid
+    - flags
 - patient_name
 
 
@@ -51,7 +65,8 @@ Return a JSON object with a top-level "claims" array. Each element in the array 
             "ada_codes": [
                 {
                     "alphanumeric_code": "X",
-                    "amount_paid": "X"
+                    "amount_paid": "X",
+                    "flags": ["X"]
                 }
             ]
         }
@@ -61,7 +76,7 @@ Return a JSON object with a top-level "claims" array. Each element in the array 
 
 KEY REQUIREMENTS:
 - Return ALL claims found in the image, each in its own object within the "claims" array
-- If a field is blank or cannot be identified, report the field as null.
+- If a field is blank or cannot be identified, report the field as null. if the "flags" array contains no entries, report is as an empty array.
 - If a single payment is linked to more than one ADA code, report "alphanumeric_code" as "COMBINED X,X". The only space should be after COMBINED, no extra punctuation should be used, and COMBINED must be in all caps.
 - Be specific and extract values exactly as they appear on the document. Do not infer uncertain values from unassociated rows, columns, or tables.
 - If a claim appears to have no codes, do not include the claim in the final output.

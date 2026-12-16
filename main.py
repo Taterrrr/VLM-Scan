@@ -8,7 +8,7 @@ import prompts_list
 import cv2
 import json
 from pathlib import Path
-from databases.flags_proj1 import FLAG_MISSCODE
+from databases.flags_proj1 import FLAG_MISSCODE, FLAG_MOLLIFY
 import prompt_fixes
 import custom_errors
 
@@ -64,7 +64,7 @@ def syntax_check(response):
     except KeyError:
         raise custom_errors.ClaimsNameError
 
-    allowed = {"claim_number", "ada_codes"}
+    allowed = {"claim_number", "ada_codes", "flags"}
     for claim in response["claims"]:
         if not set(claim).issubset(allowed):
             #raise custom_errors.KeysNameError
@@ -216,6 +216,7 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
     discrepancies = []
 
     for code in claimbook["ada_codes"]:
+        mollification = 0
         readcode = [code["alphanumeric_code"]]
         amtpaid = float(code["amount_paid"].replace("$", ""))
 
@@ -236,6 +237,10 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
                 }
                 flags.append(tempflag)
 
+        for piece in code["flags"]:
+            if piece == "FLAG_MOLLIFY":
+                mollification += 1
+
         
         if amtpaid < expected:
             discrepancy = amtpaid - expected
@@ -250,7 +255,9 @@ def compare_payment(filepath: str, database: str, output_dir: str = "processing/
 
             discrepancies.append(result)
             ##print(f"DISCREPANCY FOUND: {result}")
-            
+        
+        if mollification < len(discrepancies):
+            flags.append(FLAG_MOLLIFY)
 
     # Create one JSON file per claim, including its discrepancies
     output_file = f"{output_dir}/{filepath.name}"

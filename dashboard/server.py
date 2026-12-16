@@ -115,7 +115,11 @@ def parse_file(path):
         flags = []
         for flag in doc.get("flags") or []:
             if isinstance(flag, dict):
-                flags.append((str(flag.get("name") or "unknown"), str(flag.get("text") or "")))
+                flag_name = str(flag.get("name") or "unknown")
+                # Skip flags marked with FLAG_MOLLIFY (explainer code)
+                if "explainer code" in flag_name.upper() or flag_name.lower() == "explainer code":
+                    continue
+                flags.append((flag_name, str(flag.get("text") or "")))
 
         return {"missing": missing, "flags": flags}
     except (OSError, ValueError):
